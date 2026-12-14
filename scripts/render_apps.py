@@ -31,6 +31,10 @@ for f in sorted((root / "gitops" / "apps").glob("*.yaml")):
         "--repo", src["repoURL"], "--version", str(src["targetRevision"]),
         "--namespace", app["spec"]["destination"]["namespace"],
         "-f", tmp.name,
+        # ArgoCD tells Helm which APIs the cluster has; offline we declare the CRDs
+        # that kube-prometheus-stack installs, so charts render their ServiceMonitors.
+        "--api-versions", "monitoring.coreos.com/v1",
+        "--api-versions", "monitoring.coreos.com/v1/ServiceMonitor",
     ]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
