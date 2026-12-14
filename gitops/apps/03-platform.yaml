@@ -1,0 +1,23 @@
+# Namespace guardrails, alert rules and dashboards from this repo (gitops/platform).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yotambt1/k8s-local-platform.git
+    targetRevision: main
+    path: gitops/platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apps
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:            # CRDs from other apps may not exist on the first try
+      limit: 10
+      backoff: {duration: 15s, factor: 2, maxDuration: 3m}
+    syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]

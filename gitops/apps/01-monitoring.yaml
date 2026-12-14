@@ -1,0 +1,57 @@
+# Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.2.1
+    helm:
+      valuesObject:
+        prometheus:
+          prometheusSpec:
+            # pick up ServiceMonitors / rules from every namespace, not only this release
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            retention: 2d
+            resources:
+              requests: {cpu: 100m, memory: 400Mi}
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            hosts: [prometheus.localhost]
+        grafana:
+          adminPassword: admin            # local demo only
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            hosts: [grafana.localhost]
+          sidecar:
+            dashboards:
+              searchNamespace: ALL        # dashboards shipped as ConfigMaps in gitops/platform
+        alertmanager:
+          ingress:
+            enabled: true
+            ingressClassName: traefik
+            hosts: [alertmanager.localhost]
+        # kind doesn't expose these control-plane components
+        kubeEtcd: {enabled: false}
+        kubeControllerManager: {enabled: false}
+        kubeScheduler: {enabled: false}
+        kubeProxy: {enabled: false}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:            # CRDs from other apps may not exist on the first try
+      limit: 10
+      backoff: {duration: 15s, factor: 2, maxDuration: 3m}
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]   # CRDs are too big for client-side apply

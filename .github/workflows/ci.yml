@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shell scripts
+        run: shellcheck bootstrap/*.sh scripts/*.sh
+      - name: Validate manifests (incl. ArgoCD and Prometheus CRDs)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -strict -summary \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -skip Cluster \
+            gitops/ bootstrap/root-app.yaml loadtest/
+
+  e2e:
+    # ArgoCD syncs from main, so the full cluster test runs after merge.
+    if: github.event_name != 'pull_request'
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - uses: helm/kind-action@v1
+        with:
+          config: kind/cluster.yaml
+          cluster_name: platform
+      - name: Bootstrap ArgoCD + root app
+        run: ./bootstrap/up.sh
+      - name: Wait for all apps to be Synced and Healthy
+        run: ./scripts/wait-for-apps.sh 1200
+      - name: Smoke tests
+        run: ./scripts/smoke-test.sh
+      - name: Debug info
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n argocd get applications.argoproj.io -o wide
+          kubectl get events -A --sort-by=.lastTimestamp | tail -50

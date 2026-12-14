@@ -1,0 +1,14 @@
+configs:
+  params:
+    server.insecure: true        # TLS ends at Traefik
+  cm:
+    timeout.reconciliation: 60s
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: argocd.localhost
+dex:
+  enabled: false
+notifications:
+  enabled: false

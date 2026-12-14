@@ -1,0 +1,45 @@
+# Demo workload: podinfo (a small Go service made for exactly this kind of demo).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: podinfo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  source:
+    repoURL: https://stefanprodan.github.io/podinfo
+    chart: podinfo
+    targetRevision: 7.0.0
+    helm:
+      valuesObject:
+        replicaCount: 2
+        resources:
+          requests: {cpu: 50m, memory: 32Mi}
+          limits: {cpu: 250m, memory: 128Mi}
+        hpa:
+          enabled: true
+          minReplicas: 2
+          maxReplicas: 6
+          cpu: 60
+        serviceMonitor:
+          enabled: true
+          interval: 15s
+        ingress:
+          enabled: true
+          className: traefik
+          hosts:
+            - host: podinfo.localhost
+              paths:
+                - path: /
+                  pathType: ImplementationSpecific
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: apps
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry:            # CRDs from other apps may not exist on the first try
+      limit: 10
+      backoff: {duration: 15s, factor: 2, maxDuration: 3m}
+    syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]

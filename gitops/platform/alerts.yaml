@@ -1,0 +1,40 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: podinfo
+spec:
+  groups:
+    - name: podinfo
+      rules:
+        - alert: PodinfoHighErrorRate
+          expr: |
+            sum(rate(http_request_duration_seconds_count{namespace="apps",status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_request_duration_seconds_count{namespace="apps"}[5m])), 1e-9) > 0.05
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "podinfo: more than 5% of requests fail"
+            runbook: https://github.com/yotambt1/k8s-local-platform/blob/main/docs/runbooks.md#podinfohigherrorrate
+        - alert: PodinfoHighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="apps"}[5m]))) > 0.5
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: podinfo p95 latency above 500ms
+            runbook: https://github.com/yotambt1/k8s-local-platform/blob/main/docs/runbooks.md#podinfohighlatencyp95
+        - alert: PodinfoAtMaxReplicas
+          expr: |
+            kube_horizontalpodautoscaler_status_current_replicas{namespace="apps"}
+              >= kube_horizontalpodautoscaler_spec_max_replicas{namespace="apps"}
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: HPA is at max replicas, so podinfo can't scale further
+            runbook: https://github.com/yotambt1/k8s-local-platform/blob/main/docs/runbooks.md#podinfoatmaxreplicas
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="apps"}[10m]) > 3
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.pod }} restarted more than 3 times in 10 minutes"
+            runbook: https://github.com/yotambt1/k8s-local-platform/blob/main/docs/runbooks.md#podcrashlooping
