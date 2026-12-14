@@ -12,7 +12,8 @@ while true; do
     total=$((total + 1))
     if echo "$table" | grep -E "^${app}[[:space:]]+Synced[[:space:]]+Healthy" >/dev/null; then ok=$((ok + 1)); fi
   done
-  echo "[$(date +%H:%M:%S)] $ok/$total apps synced and healthy"
+  pending=$(echo "$table" | awk '$2!="Synced" || $3!="Healthy" {printf "%s(%s/%s) ", $1, $2, $3}')
+  echo "[$(date +%H:%M:%S)] $ok/$total synced+healthy  ${pending:+waiting on: $pending}"
   [ "$ok" -eq "$total" ] && { echo "$table"; exit 0; }
   if [ $SECONDS -ge $end ]; then
     echo "timed out. Current state:"; echo "$table"

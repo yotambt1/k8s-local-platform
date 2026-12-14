@@ -15,7 +15,8 @@ spec:
     helm:
       valuesObject:
         service:
-          type: NodePort
+          spec:
+            type: NodePort
         ports:
           web:
             nodePort: 30080
@@ -24,6 +25,14 @@ spec:
         ingressClass:
           enabled: true
           isDefaultClass: true
+        providers:
+          kubernetesIngress:
+            # NodePort services have no load-balancer address to copy into Ingress status.
+            # Publish 127.0.0.1 instead, so Ingresses get an address and ArgoCD sees them as Healthy.
+            publishedService:
+              enabled: false
+            ingressEndpoint:
+              ip: 127.0.0.1
         metrics:
           prometheus:
             serviceMonitor:

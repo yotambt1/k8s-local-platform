@@ -14,13 +14,12 @@ spec:
     targetRevision: 7.0.0
     helm:
       valuesObject:
-        replicaCount: 2
+        replicaCount: 2           # also the HPA minimum in this chart
         resources:
           requests: {cpu: 50m, memory: 32Mi}
           limits: {cpu: 250m, memory: 128Mi}
         hpa:
           enabled: true
-          minReplicas: 2
           maxReplicas: 6
           cpu: 60
         serviceMonitor:
