@@ -35,10 +35,15 @@ spec:
       labels: {app: k6}
     spec:
       restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 12345      # the k6 image's own non-root user
       containers:
         - name: k6
           image: grafana/k6:1.8.3
           args: ["run", "/scripts/test.js"]
+          securityContext:
+            allowPrivilegeEscalation: false
           resources:
             requests: {cpu: 100m, memory: 64Mi}
             limits: {cpu: 500m, memory: 256Mi}
